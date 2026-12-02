@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import config from "@/lib/config";
 import { processDuePosts } from "@/lib/services/publisher";
+import { addPersonalCrossPosts } from "@/lib/services/crossPost";
 
 // Tools exposed to Claude (or any MCP client) through /api/mcp/<token>.
 // Every tool runs as the user who owns the connector token.
@@ -266,6 +267,13 @@ export async function callTool(name, args, userId) {
           },
         });
         created.push(post);
+      }
+
+      // Standing rule: brand posts also go to the personal pages.
+      try {
+        created.push(...(await addPersonalCrossPosts(userId, created, channels)));
+      } catch (e) {
+        console.error("[CROSS_POST]", e.message);
       }
 
       let publishResult = null;

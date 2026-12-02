@@ -6,6 +6,7 @@ import { UserService } from "@/lib/services/user";
 import config from "@/lib/config";
 import { DemoStore } from "@/lib/demo-store";
 import { processDuePosts, triggerMuApiPublish } from "@/lib/services/publisher";
+import { addPersonalCrossPosts } from "@/lib/services/crossPost";
 
 // GET: List posts + Process Due Posts + Poll Status
 export async function GET(req) {
@@ -303,6 +304,22 @@ export async function POST(req) {
           createdPosts.push(post);
         }
       }
+    }
+
+    // Standing rule: brand posts also go to the personal pages.
+    try {
+      const channels = (Array.isArray(devAccounts) ? devAccounts : []).map((a) => ({
+        channel_id: a.id,
+        platform: (a.platform_name || "").toLowerCase(),
+        account_name: a.account_name || a.username || "",
+      }));
+      const extra = await addPersonalCrossPosts(userId, createdPosts, channels);
+      if (extra.length) {
+        createdPosts.push(...extra);
+        if (!isScheduled) await processDuePosts({ userId });
+      }
+    } catch (e) {
+      console.error("[CROSS_POST]", e.message);
     }
 
     // Return created post(s)
